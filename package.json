@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Hair salon booking website: clients choose a service, a hairdresser and a free time, and book an appointment.",
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
     "test": "vitest run",
     "test:watch": "vitest"
   },
