@@ -1,0 +1,16 @@
+{
+  "name": "hair-salon-booking",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Hair salon booking website: clients choose a service, a hairdresser and a free time, and book an appointment.",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}
