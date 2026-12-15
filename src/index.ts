@@ -107,11 +107,6 @@ function startsOnWorkingDay(hairdresser: Hairdresser, day: string): boolean {
   return hairdresser.workingDays.includes(day);
 }
 
-function slotSpans(service: Service, start: Date): [number, number] {
-  const startMinutes = start.getHours() * 60 + start.getMinutes();
-  return [startMinutes, startMinutes + service.durationMinutes];
-}
-
 export function createSalonBooking(config: SalonConfig): SalonBooking {
   const servicesById = new Map(config.services.map((s) => [s.id, s]));
   const hairdressersById = new Map(config.hairdressers.map((h) => [h.id, h]));
@@ -150,18 +145,14 @@ export function createSalonBooking(config: SalonConfig): SalonBooking {
     chosenStart = undefined;
   }
 
-  function freeSlots(day: Date): Slot[] {
+  function offerSlots(service: Service, hairdresser: Hairdresser, day: Date): Slot[] {
     const dayString = dayKey(day);
     const dayHours = config.openingHours[dayString as keyof OpeningHours];
     if (dayHours === null) {
       return [];
     }
 
-    if (chosenHairdresser === undefined || chosenService === undefined) {
-      return [];
-    }
-
-    if (!startsOnWorkingDay(chosenHairdresser, dayString)) {
+    if (!startsOnWorkingDay(hairdresser, dayString)) {
       return [];
     }
 
@@ -171,9 +162,9 @@ export function createSalonBooking(config: SalonConfig): SalonBooking {
 
     const slots: Slot[] = [];
     let minutes = openMinutes;
-    while (minutes + chosenService.durationMinutes <= closeMinutes) {
+    while (minutes + service.durationMinutes <= closeMinutes) {
       const start = new Date(dayStart.getTime() + minutes * 60 * 1000);
-      const end = new Date(start.getTime() + chosenService.durationMinutes * 60 * 1000);
+      const end = new Date(start.getTime() + service.durationMinutes * 60 * 1000);
       const clash = booked.some((b) => start.getTime() < b.end.getTime() && end.getTime() > b.start.getTime());
       if (!clash) {
         slots.push({ start });
@@ -181,6 +172,13 @@ export function createSalonBooking(config: SalonConfig): SalonBooking {
       minutes += 30;
     }
     return slots;
+  }
+
+  function freeSlots(day: Date): Slot[] {
+    if (chosenService === undefined || chosenHairdresser === undefined) {
+      return [];
+    }
+    return offerSlots(chosenService, chosenHairdresser, day);
   }
 
   function chooseTime(start: Date): void {
@@ -219,9 +217,17 @@ export function createSalonBooking(config: SalonConfig): SalonBooking {
       return { ok: false, message: "Service or hairdresser not found." };
     }
 
+    const dayStart = new Date(input.start);
+    dayStart.setHours(0, 0, 0, 0);
+    const offered = offerSlots(service, hairdresser, dayStart).some(
+      (slot) => slot.start.getTime() === input.start.getTime(),
+    );
+    if (!offered) {
+      return { ok: false, message: "That hour is not offered or is already booked. Please pick another time." };
+    }
+
     const start = new Date(input.start.getTime());
     const end = new Date(start.getTime() + service.durationMinutes * 60 * 1000);
-
     const clash = booked.some((b) => start.getTime() < b.end.getTime() && end.getTime() > b.start.getTime());
     if (clash) {
       return { ok: false, message: "That hour is no longer free. Please pick another time." };
