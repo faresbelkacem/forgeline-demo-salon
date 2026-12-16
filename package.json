@@ -1,1 +1,0 @@
-{"name":"hair-salon","version":"0.0.0","private":true,"scripts":{"build":"mkdir -p dist && cp src/index.html dist/","test":"node --version"}}
