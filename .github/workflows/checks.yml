@@ -1,0 +1,24 @@
+# Checks every change Forgeline proposes, before it is accepted.
+# While there is no app yet (no package.json) it does nothing and passes.
+name: Checks
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        if: hashFiles('package.json') != ''
+        with:
+          node-version: 26
+      - run: npm ci
+        if: hashFiles('package.json') != ''
+      - run: npm test
+        if: hashFiles('package.json') != ''
+      - run: npm run build
+        if: hashFiles('package.json') != ''

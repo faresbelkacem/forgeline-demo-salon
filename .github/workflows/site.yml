@@ -1,0 +1,112 @@
+# Puts the app online with GitHub Pages: the released version at the address
+# of the site, the version being tested under /test/.
+# While there is no app yet (no package.json) it does nothing and passes.
+name: Site
+on:
+  push:
+    branches: ['main']
+    tags: ['forgeline-release-*']
+permissions: {}
+# One at a time, and none is dropped: each version is recorded on its own.
+concurrency:
+  group: site
+  queue: max
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      app: ${{ steps.build.outputs.app }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - id: build
+        env:
+          MAIN: origin/${{ github.event.repository.default_branch }}
+        run: |
+          if ! git cat-file -e "$GITHUB_SHA:package.json"; then
+            echo "There is no app yet: nothing to publish."
+            exit 0
+          fi
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            released=$GITHUB_SHA
+            tested=$MAIN
+          else
+            released=$(git tag --list 'forgeline-release-*' --sort=-version:refname | sed -n 1p)
+            tested=$GITHUB_SHA
+          fi
+          build() {
+            git worktree add --detach "$RUNNER_TEMP/$2" "$1"
+            cd "$RUNNER_TEMP/$2"
+            npm ci
+            npm run build
+            cd "$GITHUB_WORKSPACE"
+          }
+          mkdir _site
+          if [ -n "$released" ]; then
+            build "$released" released
+            cp -R "$RUNNER_TEMP/released/dist/." _site
+            rm -rf _site/test
+          else
+            echo '<!doctype html><title>Not released yet</title><p>Nothing is released yet.' > _site/index.html
+          fi
+          build "$tested" tested
+          cp -R "$RUNNER_TEMP/tested/dist" _site/test
+          echo "app=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.build.outputs.app == 'true'
+        with:
+          path: _site
+  publish:
+    needs: build
+    if: needs.build.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    outputs:
+      url: ${{ steps.address.outputs.url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
+      - id: address
+        env:
+          PAGE: ${{ steps.deploy.outputs.page_url }}
+        run: echo "url=${PAGE%/}" >> "$GITHUB_OUTPUT"
+  # GitHub records which version is online from the environment of these jobs.
+  test-site:
+    needs: publish
+    if: github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: test_site
+      url: ${{ needs.publish.outputs.url }}/test/
+    steps:
+      - run: curl -fsSL --retry 10 --retry-delay 6 --retry-all-errors -o /dev/null "$SITE/test/"
+        env:
+          SITE: ${{ needs.publish.outputs.url }}
+  production:
+    needs: publish
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: production
+      url: ${{ needs.publish.outputs.url }}/
+    steps:
+      - run: curl -fsSL --retry 10 --retry-delay 6 --retry-all-errors -o /dev/null "$SITE/"
+        env:
+          SITE: ${{ needs.publish.outputs.url }}
