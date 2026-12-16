@@ -1,0 +1,15 @@
+{
+  "name": "hair-salon-booking",
+  "version": "1.0.0",
+  "description": "Hair salon booking site: clients choose a service, a hairdresser and a free time slot, and get a confirmation.",
+  "main": "index.js",
+  "scripts": {
+    "test": "vitest run --reporter=verbose",
+    "build": "echo 'no build step yet'",
+    "start": "echo 'no start step yet'"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0",
+    "vitest": "^5.1.2"
+  }
+}
