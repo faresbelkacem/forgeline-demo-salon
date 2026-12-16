@@ -1,0 +1,26 @@
+name: Probe
+on: workflow_dispatch
+permissions: {}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    permissions: {pages: write, id-token: write}
+    environment: {name: github-pages}
+    steps:
+      - run: |
+          mkdir -p _site/test; echo "<!doctype html><title>Hair salon</title><p>Coming soon." | tee _site/index.html > _site/test/index.html; echo "$GITHUB_RUN_ID" > _site/forgeline-version.txt
+      - id: up
+        uses: actions/upload-pages-artifact@v5
+        with: {path: _site}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ steps.up.outputs.artifact_id }}
+        run: |
+          for v in "$GITHUB_SHA-$GITHUB_RUN_ID" "$GITHUB_RUN_ID" "$(printf %s "$GITHUB_RUN_ID" | sha1sum | cut -c1-40)" "$GITHUB_SHA"; do
+            for accept in application/vnd.github+json; do
+            identity=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -r .value); echo "::add-mask::$identity"
+            echo "RESULT version=$v"
+            jq -n --argjson a "$ARTIFACT" --arg i "$identity" --arg v "$v" '{artifact_id:$a,oidc_token:$i,pages_build_version:$v}' | curl -sS -w '\nRESULT http=%{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: $accept" -d @- "https://api.github.com/repos/$GITHUB_REPOSITORY/pages/deployments" | tr -d '\n' | sed 's/^/RESULT /'; echo
+            sleep 15; echo "RESULT online=$(curl -s https://faresbelkacem.github.io/forgeline-demo-salon/forgeline-version.txt | head -c 60 | tr '\n' ' ') run=$GITHUB_RUN_ID"
+            done
+          done
