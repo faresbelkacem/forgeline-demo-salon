@@ -16,7 +16,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ARTIFACT: ${{ steps.up.outputs.artifact_id }}
         run: |
-          for v in "$GITHUB_SHA-$GITHUB_RUN_ID" "$GITHUB_RUN_ID" "$(printf %s "$GITHUB_RUN_ID" | sha1sum | cut -c1-40)" "$GITHUB_SHA"; do
+          for v in 395df45385b0131f6b4b7b13c2be445d21cbabf4 bbfb1374be6dc25153c726f0ed6c7f7839f00ce8; do
             for accept in application/vnd.github+json; do
             identity=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -r .value); echo "::add-mask::$identity"
             echo "RESULT version=$v"
