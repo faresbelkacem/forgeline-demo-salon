@@ -73,7 +73,9 @@ jobs:
     if: needs.build.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # This job runs nothing of the app. contents: write is for the commit that names the version, below.
     permissions:
+      contents: write
       pages: write
       id-token: write
     environment:
@@ -82,8 +84,9 @@ jobs:
     outputs:
       url: ${{ steps.deploy.outputs.url }}
     steps:
-      # Not actions/deploy-pages: it names a version by its commit, and GitHub publishes a commit once. A release is
-      # the commit that is already on the test site, so it would never appear.
+      # Not actions/deploy-pages: it names a version by the commit of the run, and GitHub publishes a commit once. A release
+      # is the commit that is already on the test site, so it would never appear. Each version is named by a commit of its
+      # own instead, with the same files and on no branch.
       - id: deploy
         env:
           GH_TOKEN: ${{ github.token }}
@@ -91,7 +94,10 @@ jobs:
         run: |
           identity=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -r .value)
           echo "::add-mask::$identity"
-          answer=$(jq -n --argjson artifact "$ARTIFACT" --arg identity "$identity" --arg version "$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+          tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)
+          version=$(gh api -X POST "repos/$GITHUB_REPOSITORY/git/commits" -f message="Site $GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            -f tree="$tree" -f "parents[]=$GITHUB_SHA" --jq .sha)
+          answer=$(jq -n --argjson artifact "$ARTIFACT" --arg identity "$identity" --arg version "$version" \
             '{artifact_id: $artifact, oidc_token: $identity, pages_build_version: $version}' \
             | gh api -X POST "repos/$GITHUB_REPOSITORY/pages/deployments" --input -)
           page=$(jq -r .page_url <<<"$answer")
