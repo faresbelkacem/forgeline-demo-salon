@@ -1,4 +1,4 @@
-import { HAIRDRESSERS, SALON_NAME, SERVICES, WELCOME } from './data.js';
+import { HAIRDRESSERS, OPENING_HOURS, SALON_NAME, SERVICES, WELCOME } from './data.js';
 import {
   comingDays,
   formatDay,
@@ -11,7 +11,7 @@ import {
   isOpenDay,
   toDateKey
 } from './schedule.js';
-import { loadAppointments, saveAppointments } from './storage.js';
+import { isStorageAvailable, loadAppointments, saveAppointments } from './storage.js';
 
 const state = {
   view: 'services',
@@ -44,6 +44,10 @@ function hairdresserName(id) {
   if (id === 'any') return 'Any hairdresser';
   const match = HAIRDRESSERS.find((hairdresser) => hairdresser.id === id);
   return match ? match.name : '';
+}
+
+function currentAppointments() {
+  return isStorageAvailable() ? loadAppointments() : state.appointments;
 }
 
 function sortedAppointments() {
@@ -438,9 +442,27 @@ function confirmBooking() {
   const service = selectedService();
   if (!service || !state.dateKey || state.startMinute === null) return;
 
-  const latest = loadAppointments();
+  const now = new Date();
+  const latest = currentAppointments();
   state.appointments = latest;
+  const date = fromDateKey(state.dateKey);
   const endMinute = state.startMinute + service.durationMinutes;
+  const todayKey = toDateKey(now);
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const comingDateKeys = comingDays(now).map(toDateKey);
+  const stillBookable =
+    isOpenDay(date) &&
+    comingDateKeys.includes(state.dateKey) &&
+    endMinute <= OPENING_HOURS.closesAt &&
+    !(state.dateKey === todayKey && state.startMinute < nowMinutes);
+
+  if (!stillBookable) {
+    state.startMinute = null;
+    state.message = 'This time is no longer free. Please choose another time.';
+    render();
+    return;
+  }
+
   let hairdresserId = state.hairdresserId;
 
   if (hairdresserId === 'any') {
@@ -482,7 +504,7 @@ function confirmBooking() {
 }
 
 function cancelAppointment(id) {
-  const updated = state.appointments.filter((appointment) => appointment.id !== id);
+  const updated = currentAppointments().filter((appointment) => appointment.id !== id);
   saveAppointments(updated);
   state.appointments = updated;
   state.confirmationId = null;

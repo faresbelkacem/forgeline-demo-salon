@@ -8,6 +8,10 @@ function getStorage() {
   }
 }
 
+export function isStorageAvailable() {
+  return getStorage() !== null;
+}
+
 export function loadAppointments() {
   const storage = getStorage();
   if (!storage) return [];
