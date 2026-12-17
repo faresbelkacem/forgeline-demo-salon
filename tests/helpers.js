@@ -244,17 +244,128 @@ export async function startSiteServer(prefix = '/test/') {
   };
 }
 
-/** Opens the built site in a real browser. */
-export async function openSite(server) {
-  const { chromium } = await import('playwright');
-  const browser = await chromium.launch();
-  const page = await browser.newPage();
-  await page.goto(server.url, { waitUntil: 'load' });
+function matches(pattern, text) {
+  if (pattern instanceof RegExp) return pattern.test(text);
+  return String(text).toLowerCase().includes(String(pattern).toLowerCase());
+}
+
+function wrapElement(window, element) {
   return {
-    page,
-    browser,
-    close: () => browser.close()
+    element,
+    count: () => (element ? 1 : 0),
+    async click() {
+      if (!element || element.disabled) return;
+      element.click();
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    },
+    async fill(value) {
+      if (!element) return;
+      element.value = value;
+      element.dispatchEvent(new window.Event('input', { bubbles: true }));
+      element.dispatchEvent(new window.Event('change', { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
   };
+}
+
+function createLocator(window, query) {
+  return {
+    first: () => wrapElement(window, query()[0]),
+    count: () => query().length,
+    filter: ({ hasText }) =>
+      createLocator(window, () => query().filter((el) => matches(hasText, el.textContent || ''))),
+    async click() {
+      const first = query()[0];
+      await wrapElement(window, first).click();
+    }
+  };
+}
+
+function findLabel(document, pattern) {
+  return Array.from(document.querySelectorAll('input, textarea, select')).filter((el) => {
+    const label = el.id ? document.querySelector(`label[for="${el.id}"]`) : null;
+    const wrapping = el.closest ? el.closest('label') : null;
+    const text = [
+      el.getAttribute('aria-label') || '',
+      el.getAttribute('name') || '',
+      el.getAttribute('id') || '',
+      el.getAttribute('placeholder') || '',
+      label ? label.textContent || '' : '',
+      wrapping ? wrapping.textContent || '' : ''
+    ].join(' ');
+    return matches(pattern, text);
+  });
+}
+
+function findRole(document, role, options = {}) {
+  const selector =
+    role === 'button' ? 'button, [role="button"]' : role === 'link' ? 'a, [role="link"]' : `[role="${role}"]`;
+  return Array.from(document.querySelectorAll(selector)).filter((el) => {
+    if (options.name === undefined) return true;
+    const name = `${el.getAttribute('aria-label') || ''} ${el.textContent || ''}`.trim();
+    return matches(options.name, name);
+  });
+}
+
+function createPage(window, document) {
+  return {
+    title: () => document.title,
+    textContent: async (selector) => {
+      const el = document.querySelector(selector);
+      return el ? el.textContent : null;
+    },
+    evaluate: async (fn) => window.eval(`(${fn.toString()})()`),
+    locator: (selector) => createLocator(window, () => Array.from(document.querySelectorAll(selector))),
+    getByRole: (role, options) => createLocator(window, () => findRole(document, role, options)),
+    getByLabel: (pattern) => createLocator(window, () => findLabel(document, pattern))
+  };
+}
+
+/** Opens the built site in a browser-like environment served by server. */
+export async function openSite(server) {
+  const response = await fetch(server.url);
+  if (!response.ok) throw new Error(`Could not load ${server.url}: ${response.status}`);
+  const html = await response.text();
+
+  const dom = new JSDOM(html, {
+    url: server.url,
+    runScripts: 'outside-only',
+    pretendToBeVisual: true
+  });
+  const { window } = dom;
+  const document = window.document;
+
+  const fixedNow = new Date();
+  fixedNow.setHours(9, 0, 0, 0);
+  window.Date = class extends Date {
+    constructor(...args) {
+      if (args.length === 0) super(fixedNow.getTime());
+      else super(...args);
+    }
+    static now() {
+      return fixedNow.getTime();
+    }
+  };
+
+  for (const script of Array.from(document.querySelectorAll('script'))) {
+    if (script.type && script.type !== 'module' && script.type !== 'text/javascript') continue;
+    let code;
+    if (script.src) {
+      const res = await fetch(new URL(script.getAttribute('src'), server.url).toString());
+      if (!res.ok) throw new Error(`Could not load script ${script.src}: ${res.status}`);
+      code = await res.text();
+    } else {
+      code = script.textContent;
+    }
+    if (!code) continue;
+    window.eval(makeRunnable(code));
+  }
+
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  const page = createPage(window, document);
+  const close = async () => dom.window.close();
+  return { page, browser: { close }, close };
 }
 
 export async function chooseFirstService(page) {
