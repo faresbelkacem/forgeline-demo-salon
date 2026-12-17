@@ -1,0 +1,17 @@
+{
+  "name": "forgeline-demo-salon",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Hair salon booking site built by Forgeline (demo)",
+  "scripts": {
+    "build": "vite build",
+    "pretest": "npm run build",
+    "test": "vitest run",
+    "start": "vite preview --port 5173"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0",
+    "vite": "^6.2.0",
+    "vitest": "^5.1.2"
+  }
+}

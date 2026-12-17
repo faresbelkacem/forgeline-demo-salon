@@ -1,0 +1,76 @@
+:root {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #222;
+  background: #faf7f4;
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; }
+
+#app { max-width: 720px; margin: 0 auto; padding: 1rem; }
+
+.site-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid #e3dcd5;
+}
+
+.brand { font-weight: 700; font-size: 1.1rem; }
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border-radius: 8px;
+  border: 1px solid #c9bfb5;
+  background: #fff;
+  padding: 0.65rem 0.9rem;
+}
+
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+button.selected { border-color: #7a4f2b; box-shadow: 0 0 0 2px #7a4f2b33; }
+
+button.primary { background: #7a4f2b; color: #fff; border-color: #7a4f2b; }
+
+button.secondary { background: #fff; }
+
+.services, .hairdressers, .times { display: grid; gap: 0.6rem; margin: 1rem 0; }
+
+.services { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+
+.service-card { display: flex; flex-direction: column; gap: 0.25rem; text-align: left; }
+
+.service-meta { color: #6b5f55; font-size: 0.9rem; }
+
+.hairdressers { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+
+.times { grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); }
+
+.days { display: grid; gap: 0.4rem; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin: 1rem 0; }
+
+.day { text-align: left; }
+
+.day.closed { background: #eee9e4; color: #8d837a; }
+
+.day.selected { border-color: #7a4f2b; }
+
+.booking-form { display: grid; gap: 0.4rem; margin-top: 1.5rem; }
+
+.booking-form input { font: inherit; padding: 0.6rem; border-radius: 8px; border: 1px solid #c9bfb5; }
+
+.error { color: #a3261c; }
+
+.notice { background: #fff3cd; padding: 0.6rem; border-radius: 8px; }
+
+.hint, .summary-line { color: #6b5f55; }
+
+.actions { display: flex; gap: 0.6rem; margin-top: 1rem; }
+
+.appointment-card { background: #fff; border: 1px solid #e3dcd5; border-radius: 8px; padding: 0.75rem; margin-bottom: 0.6rem; }
+
+.appointment-card p { margin: 0.2rem 0; }
+
+.link-button { border: none; background: transparent; text-decoration: underline; padding: 0.25rem; }
