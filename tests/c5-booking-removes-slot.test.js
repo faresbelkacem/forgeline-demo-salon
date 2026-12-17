@@ -16,6 +16,8 @@ import {
 
 async function pickFirstServiceAndHairdresser(site, hairdresserName) {
   const { document } = site;
+  const bookAnother = buttonByText(document, /book another|new appointment/i);
+  if (bookAnother) await click(bookAnother);
   await click(serviceCards(document).find((el) => /haircut|cut|trim/i.test(el.textContent || '')) || serviceCards(document)[0]);
   const next = buttonByText(document, /next|continue/i);
   if (next) await click(next);

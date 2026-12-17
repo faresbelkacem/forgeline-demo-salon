@@ -41,6 +41,9 @@ describe('c7: a booked appointment is still there after a refresh', () => {
     // A reload keeps the browser storage but draws the page from scratch.
     const reloaded = await renderSite({ storage: first.window });
     const body = pageText(reloaded.document);
+    expect(body).toMatch(/appointment confirmed|confirmation/i);
+    expect(buttonByText(reloaded.document, /cancel/i)).not.toBeNull();
+    expect(buttonByText(reloaded.document, /book another/i)).not.toBeNull();
     expect(body).toMatch(/Anna|Marc|hairdresser|stylist/i);
     expect(body).toMatch(/\d{1,2}[:.]\d{2}/);
     expect(body).toMatch(/Rita|appointment|confirmation/i);

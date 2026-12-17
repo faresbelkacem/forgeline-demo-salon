@@ -11,10 +11,22 @@ import {
   isOpenDay,
   toDateKey
 } from './schedule.js';
-import { isStorageAvailable, loadAppointments, saveAppointments } from './storage.js';
+import {
+  isStorageAvailable,
+  loadAppointments,
+  loadConfirmationId,
+  saveAppointments,
+  saveConfirmationId
+} from './storage.js';
+
+const savedAppointments = loadAppointments();
+const savedConfirmationId = loadConfirmationId();
+const hasSavedConfirmation =
+  savedConfirmationId !== null &&
+  savedAppointments.some((appointment) => appointment.id === savedConfirmationId);
 
 const state = {
-  view: 'services',
+  view: hasSavedConfirmation ? 'confirmation' : 'services',
   serviceId: null,
   hairdresserId: null,
   dateKey: null,
@@ -23,8 +35,8 @@ const state = {
   clientPhone: '',
   error: '',
   message: '',
-  confirmationId: null,
-  appointments: loadAppointments()
+  confirmationId: hasSavedConfirmation ? savedConfirmationId : null,
+  appointments: savedAppointments
 };
 
 function escapeHtml(value) {
@@ -412,6 +424,7 @@ function resetBooking() {
   state.clientPhone = '';
   state.error = '';
   state.confirmationId = null;
+  saveConfirmationId(null);
 }
 
 function confirmBooking() {
@@ -496,6 +509,7 @@ function confirmBooking() {
   const updated = [...latest, appointment];
   saveAppointments(updated);
   state.appointments = updated;
+  saveConfirmationId(appointment.id);
   state.confirmationId = appointment.id;
   state.error = '';
   state.message = '';
