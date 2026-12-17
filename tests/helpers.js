@@ -197,3 +197,89 @@ export function storageDump(window) {
     return '';
   }
 }
+
+/** Starts a small static server for dist/ under the given folder path. */
+export async function startSiteServer(prefix = '/test/') {
+  const { createServer } = await import('node:http');
+  const { extname } = await import('node:path');
+  let base = prefix.startsWith('/') ? prefix : `/${prefix}`;
+  if (!base.endsWith('/')) base += '/';
+
+  const types = {
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png',
+    '.ico': 'image/x-icon'
+  };
+
+  const server = createServer(async (req, res) => {
+    try {
+      const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+      if (!pathname.startsWith(base)) {
+        res.statusCode = 404;
+        res.end('Not found');
+        return;
+      }
+      let rel = pathname.slice(base.length);
+      if (rel === '' || rel.endsWith('/')) rel += 'index.html';
+      const filePath = join(distDir, rel);
+      const data = await readFile(filePath);
+      res.statusCode = 200;
+      res.setHeader('content-type', types[extname(filePath)] || 'application/octet-stream');
+      res.end(data);
+    } catch {
+      res.statusCode = 404;
+      res.end('Not found');
+    }
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  return {
+    url: `http://127.0.0.1:${port}${base}`,
+    close: () => new Promise((resolve) => server.close(resolve))
+  };
+}
+
+/** Opens the built site in a real browser. */
+export async function openSite(server) {
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch();
+  const page = await browser.newPage();
+  await page.goto(server.url, { waitUntil: 'load' });
+  return {
+    page,
+    browser,
+    close: () => browser.close()
+  };
+}
+
+export async function chooseFirstService(page) {
+  const service = page.locator('[data-service], .service').first();
+  await service.click();
+  const next = page.getByRole('button', { name: /next|continue/i }).first();
+  if (await next.count()) await next.click();
+}
+
+export async function chooseFirstHairdresser(page) {
+  const hairdresser = page.locator('[data-hairdresser], .hairdresser, [role="option"]').first();
+  await hairdresser.click();
+  const next = page.getByRole('button', { name: /next|continue|choose time|see times/i }).first();
+  if (await next.count()) await next.click();
+}
+
+export async function chooseFirstOpenDay(page) {
+  const day = page.locator('[data-day]:not([disabled]), .day.open').first();
+  await day.click();
+}
+
+export async function chooseFirstTime(page) {
+  const time = page
+    .locator('button, [role="button"]')
+    .filter({ hasText: /\d{1,2}[:.]\d{2}/ })
+    .first();
+  await time.click();
+}
