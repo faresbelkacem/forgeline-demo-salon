@@ -5,6 +5,7 @@
   "description": "Hair salon booking site built by Forgeline (demo)",
   "scripts": {
     "build": "vite build",
+    "pretest": "npm run build",
     "test": "vitest run",
     "start": "vite preview --port 5173"
   },
